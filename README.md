@@ -1,23 +1,17 @@
 # Raky Figurinhas
 
-Bot independente de WhatsApp com somente dois comandos:
+Bot independente de WhatsApp dedicado exclusivamente ao comando `/figaudio`.
 
-- `/s`: cria figurinha de imagem ou vídeo (até 10 segundos).
-- `/figaudio`: cria figurinha animada com áudio a partir de um vídeo com som (até 10 segundos).
+- `/figaudio`: responda a um vídeo com áudio (até 10 segundos) para criar uma figurinha animada com o som original.
 
 ## Render
 
 Crie um serviço Web usando este repositório e selecione **Docker** como ambiente (o Dockerfile instala o FFmpeg necessário).
 
-- Dockerfile: `Dockerfile`
-- Variável obrigatória no primeiro pareamento: `WHATSAPP_PHONE_NUMBER`
-- Valor: número com país + DDD + telefone, somente números (ex.: `5511999999999`).
+Variáveis:
+- `WHATSAPP_PHONE_NUMBER`: número com país + DDD + telefone, somente números.
+- `ALLOWED_GROUPS`: IDs dos grupos autorizados, separados por vírgula. Exemplo: `120363000000000000@g.us,120363111111111111@g.us`.
 
-O código de pareamento aparece nos logs do serviço. No WhatsApp, abra **Aparelhos conectados > Conectar aparelho > Conectar com número de telefone**.
+**Importante:** sem `ALLOWED_GROUPS` configurado, o bot ignora todas as mensagens. Ele só processa comandos em grupos listados. Não baixa mídia de outros grupos.
 
-Não há Upstash, banco de dados, menu de outros comandos nem recursos do bot de divulgação. A sessão é gravada localmente em `assets/auth/baileys`; em hospedagens com disco efêmero pode ser necessário parear novamente após reinicializações ou deploys.
-
-## Uso
-
-Responda a uma imagem ou vídeo com `/s`, ou envie a mídia com esse comando na legenda.
-Responda a um vídeo com áudio com `/figaudio`.
+A sessão é gravada localmente em `assets/auth/baileys`; em hospedagens com disco efêmero pode ser necessário parear novamente após reinicializações ou deploys.
