@@ -2,14 +2,12 @@ import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
   useMultiFileAuthState,
-  downloadContentFromMessage
 } from "baileys";
 import pino from "pino";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
-import { createSticker } from "./services/sticker.js";
 import { createAudioSticker } from "./services/audioSticker.js";
 import { TEMP_DIR } from "./config.js";
 import { getRandomName, onlyNumbers } from "./utils/index.js";
@@ -19,24 +17,20 @@ const AUTH_DIR = path.resolve("assets","auth","baileys");
 await fs.promises.mkdir(TEMP_DIR,{recursive:true});
 await fs.promises.mkdir(AUTH_DIR,{recursive:true});
 
-function unwrapMessage(message) {
-  let current = message;
+function getQuotedVideo(message) {
+  let current = message?.message?.extendedTextMessage?.contextInfo?.quotedMessage || {};
   while (current) {
-    if (current.imageMessage || current.videoMessage) return current;
+    if (current.videoMessage) return current.videoMessage;
     if (current.viewOnceMessage?.message) { current = current.viewOnceMessage.message; continue; }
     if (current.viewOnceMessageV2?.message) { current = current.viewOnceMessageV2.message; continue; }
     break;
   }
-  return current || {};
-}
-function getMedia(message) {
-  const direct = unwrapMessage(message.message || {});
-  if (direct.imageMessage) return { type:"image", content:direct.imageMessage };
-  if (direct.videoMessage) return { type:"video", content:direct.videoMessage };
-  const quoted = unwrapMessage(message.message?.extendedTextMessage?.contextInfo?.quotedMessage || {});
-  if (quoted.imageMessage) return { type:"image", content:quoted.imageMessage };
-  if (quoted.videoMessage) return { type:"video", content:quoted.videoMessage };
   return null;
+}
+async function downloadVideo(webMessage) {
+  const content = getQuotedVideo(webMessage);
+  if (!content) throw new Error("Responda a um vídeo com áudio.");
+  return downloadMedia(content,"video","mp4");
 }
 async function downloadMedia(content,type,extension) {
   const stream = await downloadContentFromMessage(content,type);
@@ -46,47 +40,25 @@ async function downloadMedia(content,type,extension) {
   await fs.promises.writeFile(file,Buffer.concat(chunks));
   return file;
 }
-async function downloadVideo(webMessage) {
-  const media = getMedia(webMessage);
-  if (!media || media.type !== "video") throw new Error("Responda a um vídeo.");
-  return downloadMedia(media.content,"video","mp4");
-}
 async function sendError(socket,jid,message) {
   await socket.sendMessage(jid,{text:`❌ ${message}`});
 }
 async function handleMessage(socket,msg) {
   if (!msg?.message || msg.key.fromMe || msg.key.remoteJid === "status@broadcast") return;
-  const jid = msg.key.remoteJid;
-  const text = msg.message.conversation || msg.message.extendedTextMessage?.text || msg.message.imageMessage?.caption || msg.message.videoMessage?.caption || "";
-  const command = text.trim().split(/\\s+/)[0].toLowerCase();
-  if (command !== "/s" && command !== "/figaudio") return;
 
-  const media = getMedia(msg);
-  const username = msg.pushName || "WhatsApp";
+  const jid = msg.key.remoteJid;
+  // O bot só processa grupos explicitamente autorizados. Lista separada por vírgulas.
+  const allowedGroups = (process.env.ALLOWED_GROUPS || "")
+    .split(",").map((value) => value.trim()).filter(Boolean);
+  if (!jid?.endsWith("@g.us") || !allowedGroups.includes(jid)) return;
+
+  const text = msg.message.conversation || msg.message.extendedTextMessage?.text || "";
+  const command = text.trim().split(/\\s+/)[0].toLowerCase();
+  if (command !== "/figaudio") return;
 
   try {
-    if (command === "/s") {
-      if (!media) {
-        await sendError(socket,jid,"Use /s respondendo a uma imagem ou vídeo, ou envie o comando como legenda da mídia.");
-        return;
-      }
-      if (media.type === "video" && Number(media.content.seconds || 0) > 10) {
-        await sendError(socket,jid,"O vídeo precisa ter até 10 segundos.");
-        return;
-      }
-      await socket.sendMessage(jid,{react:{text:"⏳",key:msg.key}});
-      const buffer = await (async()=>{
-        const file=await downloadMedia(media.content,media.type,media.type==="video"?"mp4":"img");
-        try { return await fs.promises.readFile(file); }
-        finally { await fs.promises.rm(file,{force:true}); }
-      })();
-      const sticker = await createSticker({mediaBuffer:buffer,mediaType:media.type,username});
-      await socket.sendMessage(jid,{sticker},{quoted:msg});
-      await socket.sendMessage(jid,{react:{text:"✅",key:msg.key}});
-      return;
-    }
-
-    if (!media || media.type !== "video") {
+    const quotedVideo = getQuotedVideo(msg);
+    if (!quotedVideo) {
       await sendError(socket,jid,"Responda a um vídeo com áudio de até 10 segundos usando /figaudio.");
       return;
     }
@@ -123,7 +95,7 @@ async function start() {
   });
   socket.ev.on("connection.update",async ({connection,lastDisconnect})=>{
     if (connection==="connecting") console.log("Conectando ao WhatsApp...");
-    if (connection==="open") console.log("✅ Raky Figurinhas conectado. Comandos: /s e /figaudio");
+    if (connection==="open") console.log("✅ Raky Figurinhas conectado. Comando: /figaudio. Grupos autorizados:", (process.env.ALLOWED_GROUPS || "").split(",").filter(Boolean).length);
     if (connection==="close" && !reconnecting) {
       const code=lastDisconnect?.error?.output?.statusCode;
       if (code===DisconnectReason.loggedOut) {
