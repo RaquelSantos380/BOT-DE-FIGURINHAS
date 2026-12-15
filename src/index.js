@@ -51,7 +51,7 @@ async function handleMessage(socket,msg) {
   if (!jid?.endsWith("@g.us") || !allowedGroups.includes(jid)) return;
 
   const text = msg.message.conversation || msg.message.extendedTextMessage?.text || "";
-  const command = text.trim().split(/\\s+/)[0].toLowerCase();
+  const command = text.trim().split(/\s+/)[0].toLowerCase();
   if (command !== "/figaudio") return;
 
   try {
@@ -113,7 +113,7 @@ async function start() {
       return;
     }
     const normalized=phone.startsWith("55")?phone:`55${phone}`;
-    if (!/^55\\d{10,11}$/.test(normalized)) throw new Error("WHATSAPP_PHONE_NUMBER inválido. Use país + DDD + número, somente dígitos.");
+    if (!/^55\d{10,11}$/.test(normalized)) throw new Error("WHATSAPP_PHONE_NUMBER inválido. Use país + DDD + número, somente dígitos.");
     await new Promise(resolve=>setTimeout(resolve,2500));
     const code=await socket.requestPairingCode(normalized);
     console.log("🔐 Código de pareamento:",code.match(/.{1,4}/g)?.join("-") || code);
