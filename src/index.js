@@ -57,7 +57,7 @@ async function sendError(socket,jid,message) {
 async function handleMessage(socket,msg) {
   if (!msg?.message || msg.key.fromMe || msg.key.remoteJid === "status@broadcast") return;
   const jid = msg.key.remoteJid;
-  const text = msg.message.conversation || msg.message.extendedTextMessage?.text || "";
+  const text = msg.message.conversation || msg.message.extendedTextMessage?.text || msg.message.imageMessage?.caption || msg.message.videoMessage?.caption || "";
   const command = text.trim().split(/\\s+/)[0].toLowerCase();
   if (command !== "/s" && command !== "/figaudio") return;
 
