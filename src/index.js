@@ -2,17 +2,15 @@ import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
   useMultiFileAuthState,
+  downloadContentFromMessage,
 } from "baileys";
 import pino from "pino";
 import fs from "node:fs";
 import path from "node:path";
-import { promisify } from "node:util";
-import { execFile } from "node:child_process";
 import { createAudioSticker } from "./services/audioSticker.js";
 import { TEMP_DIR } from "./config.js";
 import { getRandomName, onlyNumbers } from "./utils/index.js";
 
-const execFileAsync = promisify(execFile);
 const AUTH_DIR = path.resolve("assets","auth","baileys");
 await fs.promises.mkdir(TEMP_DIR,{recursive:true});
 await fs.promises.mkdir(AUTH_DIR,{recursive:true});
