@@ -7,9 +7,26 @@ import makeWASocket, {
 import pino from "pino";
 import fs from "node:fs";
 import path from "node:path";
+import { createServer } from "node:http";
 import { createAudioSticker } from "./services/audioSticker.js";
 import { TEMP_DIR } from "./config.js";
 import { getRandomName, onlyNumbers } from "./utils/index.js";
+
+// Render Web Service exige uma porta HTTP aberta. Este endpoint simples
+// serve apenas como health check; a conexão do WhatsApp continua independente.
+const PORT = Number(process.env.PORT || 3000);
+const httpServer = createServer((req, res) => {
+  if (req.url === "/health" || req.url === "/") {
+    res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+    res.end("Raky Figurinhas online");
+    return;
+  }
+  res.writeHead(404);
+  res.end("Not found");
+});
+httpServer.listen(PORT, "0.0.0.0", () => {
+  console.log(`🌐 Health check HTTP ativo na porta ${PORT}`);
+});
 
 const AUTH_DIR = path.resolve("assets","auth","baileys");
 await fs.promises.mkdir(TEMP_DIR,{recursive:true});
